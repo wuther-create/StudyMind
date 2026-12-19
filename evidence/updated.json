@@ -1,0 +1,359 @@
+{
+  "checks": [
+    {
+      "name": "损坏文件单独报告",
+      "passed": true,
+      "observed": [
+        3,
+        1
+      ]
+    },
+    {
+      "name": "跨 PDF、PPTX、DOCX 检索",
+      "passed": true,
+      "observed": [
+        ".docx",
+        ".pdf",
+        ".pptx"
+      ]
+    },
+    {
+      "name": "备注默认关闭且表格可读",
+      "passed": true,
+      "observed": "幻灯片第2页 · 片段1"
+    },
+    {
+      "name": "150 页 PDF 翻页取完",
+      "passed": true,
+      "observed": 150
+    },
+    {
+      "name": "第 150 页内容准确",
+      "passed": true,
+      "observed": "PDF 第150页 · 片段1"
+    },
+    {
+      "name": "重新导入失败后旧结果有版本警告或被隐藏",
+      "passed": true,
+      "observed": {
+        "failed": 1,
+        "old_hits": 0,
+        "result_keys": [
+          "error"
+        ]
+      }
+    },
+    {
+      "name": "保留大小写语义的填空题",
+      "passed": true,
+      "observed": {
+        "key": "MB",
+        "submitted": "Mb",
+        "accepted": false
+      }
+    },
+    {
+      "name": "允许区分大小写的有效选项",
+      "passed": true,
+      "observed": "accepted"
+    },
+    {
+      "name": "引文真实但标准答案矛盾时阻止发布或提示复核",
+      "passed": true,
+      "observed": {
+        "saved": false
+      }
+    },
+    {
+      "name": "失效来源不再参与复习",
+      "passed": true,
+      "observed": 0
+    },
+    {
+      "name": "当前成绩与已失效题目的历史得分分离",
+      "passed": true,
+      "observed": {
+        "possible": 0,
+        "earned": 0,
+        "answered": 0
+      }
+    },
+    {
+      "name": "每日用时与重点排序",
+      "passed": true,
+      "observed": [
+        2,
+        5,
+        3
+      ]
+    },
+    {
+      "name": "时间不足时优先分配可完成的小批任务",
+      "passed": true,
+      "observed": {
+        "minutes": 5,
+        "chapters": 1,
+        "warning": [
+          "时间不足，99 项未排入主学习时段，详见清单"
+        ]
+      }
+    },
+    {
+      "name": "材料不足时减少题数并提示",
+      "passed": true,
+      "observed": 1
+    },
+    {
+      "name": "试卷和答案独立导出",
+      "passed": true,
+      "observed": "原文填空"
+    },
+    {
+      "name": "同名文件可从导出引用中区分",
+      "passed": true,
+      "observed": {
+        "doc_ids": 2,
+        "identical_labels": 0
+      }
+    }
+  ],
+  "retrieval": [
+    {
+      "question": "进程被唤醒后去哪",
+      "target": "阻塞解除",
+      "keywords": [
+        "阻塞解除",
+        "就绪态"
+      ],
+      "plain": [
+        "阻塞解除",
+        "时间片耗尽",
+        "三态模型"
+      ],
+      "plain_hit": true,
+      "expanded": [
+        "阻塞解除",
+        "时间片耗尽",
+        "三态模型"
+      ],
+      "expanded_hit": true
+    },
+    {
+      "question": "读盘结束后能直接跑吗",
+      "target": "阻塞解除",
+      "keywords": [
+        "I/O 完成",
+        "阻塞解除"
+      ],
+      "plain": [
+        "阻塞解除",
+        "缺页处理",
+        "互斥与同步"
+      ],
+      "plain_hit": true,
+      "expanded": [
+        "阻塞解除",
+        "缺页处理",
+        "互斥与同步"
+      ],
+      "expanded_hit": true
+    },
+    {
+      "question": "分给我的 CPU 时间用完了会怎么样",
+      "target": "时间片耗尽",
+      "keywords": [
+        "时间片",
+        "抢占"
+      ],
+      "plain": [
+        "时间片耗尽",
+        "三态模型",
+        "阻塞解除"
+      ],
+      "plain_hit": true,
+      "expanded": [
+        "时间片耗尽",
+        "三态模型",
+        "阻塞解除"
+      ],
+      "expanded_hit": true
+    },
+    {
+      "question": "几个任务互相卡住需要满足什么要求",
+      "target": "死锁的必要条件",
+      "keywords": [
+        "死锁",
+        "必要条件"
+      ],
+      "plain": [
+        "死锁的必要条件",
+        "资源有序分配",
+        "缺页处理"
+      ],
+      "plain_hit": true,
+      "expanded": [
+        "死锁的必要条件",
+        "资源有序分配",
+        "缺页处理"
+      ],
+      "expanded_hit": true
+    },
+    {
+      "question": "如何避免大家拿着锁互相等",
+      "target": "资源有序分配",
+      "keywords": [
+        "资源有序分配",
+        "循环等待"
+      ],
+      "plain": [
+        "死锁的必要条件",
+        "资源有序分配",
+        "三态模型"
+      ],
+      "plain_hit": true,
+      "expanded": [
+        "资源有序分配",
+        "死锁的必要条件",
+        "进程与线程"
+      ],
+      "expanded_hit": true
+    },
+    {
+      "question": "新来的和最近用过的，谁先被淘汰",
+      "target": "页面置换",
+      "keywords": [
+        "FIFO",
+        "LRU"
+      ],
+      "plain": [
+        "页面置换",
+        "缺页处理"
+      ],
+      "plain_hit": true,
+      "expanded": [
+        "页面置换",
+        "缺页处理"
+      ],
+      "expanded_hit": true
+    },
+    {
+      "question": "想读的那一页还没装进内存怎么办",
+      "target": "缺页处理",
+      "keywords": [
+        "缺页异常",
+        "请求分页"
+      ],
+      "plain": [
+        "缺页处理",
+        "页面置换",
+        "分页与页表"
+      ],
+      "plain_hit": true,
+      "expanded": [
+        "缺页处理",
+        "分页与页表",
+        "页面置换"
+      ],
+      "expanded_hit": true
+    },
+    {
+      "question": "逻辑地址转换时哪一部分保持原样",
+      "target": "分页与页表",
+      "keywords": [
+        "地址变换",
+        "页内偏移"
+      ],
+      "plain": [
+        "分页与页表",
+        "阻塞解除",
+        "进程与线程"
+      ],
+      "plain_hit": true,
+      "expanded": [
+        "分页与页表",
+        "阻塞解除",
+        "进程与线程"
+      ],
+      "expanded_hit": true
+    },
+    {
+      "question": "程序已经准备好了但还没抢到 CPU 属于哪种情况",
+      "target": "三态模型",
+      "keywords": [
+        "就绪态",
+        "三态模型"
+      ],
+      "plain": [
+        "三态模型",
+        "阻塞解除",
+        "进程与线程"
+      ],
+      "plain_hit": true,
+      "expanded": [
+        "三态模型",
+        "阻塞解除",
+        "进程与线程"
+      ],
+      "expanded_hit": true
+    },
+    {
+      "question": "同一个程序里的执行单元共用什么东西",
+      "target": "进程与线程",
+      "keywords": [
+        "线程",
+        "共享地址空间"
+      ],
+      "plain": [
+        "进程与线程",
+        "互斥与同步",
+        "资源有序分配"
+      ],
+      "plain_hit": true,
+      "expanded": [
+        "进程与线程",
+        "互斥与同步",
+        "分页与页表"
+      ],
+      "expanded_hit": true
+    }
+  ],
+  "tools": 35,
+  "top3": {
+    "plain": 10,
+    "expanded": 10
+  },
+  "out_of_scope": [
+    {
+      "title": "死锁的必要条件",
+      "matches": [
+        "死锁",
+        "锁的"
+      ]
+    },
+    {
+      "title": "资源有序分配",
+      "matches": [
+        "死锁"
+      ]
+    }
+  ],
+  "pdf_import_seconds": 0.078,
+  "retired_stats": {
+    "course": "单位",
+    "stats": [],
+    "archived": {
+      "possible": 20,
+      "answered": 2,
+      "earned": 0
+    },
+    "self_assessed": 0,
+    "answered": 0,
+    "earned": 0,
+    "possible": 0,
+    "reviews": {
+      "旧来源": 2
+    }
+  },
+  "total": 16,
+  "passed": 16
+}

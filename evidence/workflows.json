@@ -1,0 +1,64 @@
+{
+  "workflows": {
+    "course-organizer": [
+      "scan_folder",
+      "list_courses",
+      "import_materials",
+      "list_documents",
+      "analyze_materials",
+      "compare_documents",
+      "sync_course"
+    ],
+    "course-qa": [
+      "search_notes",
+      "set_course_terms"
+    ],
+    "exam-preparation": [
+      "get_knowledge_tree",
+      "export_notes"
+    ],
+    "mock-exam": [
+      "validate_question",
+      "save_question_draft",
+      "review_question_draft",
+      "export_exam",
+      "list_exams",
+      "begin_question",
+      "submit_answer",
+      "get_question_history",
+      "record_reflection"
+    ],
+    "error-training": [
+      "diagnose_error",
+      "review_queue",
+      "export_wrong_book",
+      "save_question_draft",
+      "review_question_draft",
+      "create_question",
+      "pending_questions",
+      "study_report"
+    ],
+    "review-planner": [
+      "create_review_plan",
+      "update_task_status",
+      "get_study_plan"
+    ],
+    "study-tutor": [
+      "read_pages",
+      "get_source",
+      "get_question_history",
+      "study_report"
+    ],
+    "flashcard-generator": [
+      "export_flashcards",
+      "due_flashcards",
+      "flip_flashcard"
+    ],
+    "exam-cram": [
+      "exam_cram"
+    ]
+  },
+  "tools_called": 35,
+  "subject_top1": 5,
+  "tests": "九个 Skill 的 MCP 合同与模拟交互，不包含生成模型的自动路由或内容质量评分。"
+}

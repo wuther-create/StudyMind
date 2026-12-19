@@ -1,0 +1,14 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>操作系统 · 考前六问 · 复习笔记</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f6f0;color:#183034;font:16px/1.85 "Microsoft YaHei",sans-serif;margin:0}
+main{width:min(850px,92%);margin:34px auto}header{padding:34px 40px 26px;background:#103e43;color:#fff;border-left:7px solid #eeb971}
+header p{color:#deefeb;margin:8px 0}h1{margin:6px 0;font-size:clamp(24px,4vw,34px);line-height:1.45}h2{font-size:19px;margin:3px 0 5px}
+article{background:white;border-bottom:1px solid #d1ded9;padding:21px 30px;overflow-wrap:anywhere}
+article p{margin:6px 0}b,label{font-size:13px;letter-spacing:1px;color:#137267;font-weight:700}header b{color:#a7ebcf}
+small,footer{color:#506864;font-size:13px}footer{padding:20px 0}
+blockquote{margin:12px 0;background:#f1f6f2;border-left:3px solid #319080;padding:10px 16px}
+.line{border-bottom:1px dashed #9faea7;height:2.3em}
+@media(max-width:550px){article,header{padding:17px}}
+@media print{@page{margin:17mm}body,header,header p,header b{background:white;color:#102933;font-size:11pt}main{margin:0;width:100%}header{padding:0 0 12px 16px}article{break-inside:avoid;padding:12px 0}h2{font-size:13pt}h1{font-size:21pt}}
+</style></head><body><main><header><b>STUDYMIND　 /　复习笔记</b><h1>操作系统 · 考前六问</h1><p>要点整理　·　引用 6 / 10 个片段</p></header><article><h2>阻塞解除</h2><p>先看等待条件是否解除，再看进程有没有拿到处理器。I/O 完成解决前一个问题，调度解决后一个问题。</p><blockquote>在三态模型中，I/O 完成后，等待该事件的进程从阻塞态转为就绪态。获得处理器调度后，进程才从就绪态进入运行态。</blockquote><small>01-进程管理.md　/　阻塞解除 第10–11行 · 片段1</small><p><b>合上课件想一想　</b>如果处理器正忙，I/O 完成的那一刻进程处于哪一态？</p></article><article><h2>时间片耗尽</h2><p>抢占时如果进程仍可继续计算，它只失去处理器使用权，进入就绪队列。</p><blockquote>时间片到期本身不会使进程进入阻塞态。</blockquote><small>01-进程管理.md　/　时间片耗尽 第13–13行 · 片段1</small><p><b>合上课件想一想　</b>时间片用尽与等待磁盘读取有什么区别？</p></article><article><h2>死锁的必要条件</h2><p>在可重用资源模型中，互斥、请求并保持、不可剥夺、循环等待均为必要条件。预防时可以挑一个条件打破。</p><blockquote>发生死锁需要互斥、请求并保持、不可剥夺、循环等待四个条件同时成立。</blockquote><small>02-同步与死锁.md　/　死锁的必要条件 第7–8行 · 片段1</small><p><b>合上课件想一想　</b>给资源规定申请顺序会破坏哪个条件？</p></article><article><h2>分页与页表</h2><p>把虚拟页号映射为物理页框号，页内偏移保留不变。</p><blockquote>地址变换中页内偏移保持不变。</blockquote><small>03-内存管理.md　/　分页与页表 第4–5行 · 片段1</small><p><b>合上课件想一想　</b>如果两页的页内偏移相同，它们的物理页框一定相同吗？</p></article><article><h2>互斥与同步</h2><p>排他访问关注同一时刻谁可以操作资源，先后次序关注某个活动什么时候才能开始。</p><blockquote>互斥解决的是对共享资源的排他访问。同步约束的是多个执行活动的先后顺序。</blockquote><small>02-同步与死锁.md　/　互斥与同步 第4–5行 · 片段1</small><p><b>合上课件想一想　</b>消费者等到数据产生后再读取，体现哪类约束？</p></article><article><h2>页面置换</h2><p>FIFO 看何时进入内存，LRU 看最后一次被访问的时刻。两种次序可能不同。</p><blockquote>先进先出（FIFO）选择最早进入内存的页面淘汰。最近最少使用（LRU）选择上次访问时间距当前最久的页面淘汰。</blockquote><small>03-内存管理.md　/　页面置换 第10–10行 · 片段1</small><p><b>合上课件想一想　</b>给最早进入内存的页增加一次访问，会改变两种算法的选择吗？</p></article><footer>StudyMind　·　2026-12-19　·　可用浏览器打印或另存为 PDF</footer></main></body></html>

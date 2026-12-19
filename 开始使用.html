@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StudyMind · 开始使用</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173638;background:#f6f5ef;font:16px/1.78 "Microsoft YaHei",sans-serif}
+main,.banner{max-width:935px;width:90%;margin:auto}header{background:#103b40;color:white;padding:42px 0 40px;border-top:6px solid #f3be77}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(42px,7vw,68px);letter-spacing:-2px;line-height:1.25}header p{font-size:19px;color:#d9f0e7}
+section{padding:32px 0;border-bottom:1px solid #c6d4cb}h2{font-size:24px}b{color:#126451}small{letter-spacing:2px;color:#9edfc6}
+.row{display:flex;flex-wrap:wrap;gap:12px}.row a{background:#fff;padding:13px 18px;text-decoration:none;border-bottom:3px solid #228573;font-weight:bold}
+a{color:#0e6656}a:hover{background:#dcf4e9}code,pre{font-family:Consolas,"Microsoft YaHei",monospace;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}pre{background:#e2eee8;padding:15px 20px;border-left:4px solid #228573}
+article{display:grid;grid-template-columns:minmax(185px,26%) 1fr;gap:16px;background:#fff;border-bottom:1px solid #d6e1d9;padding:14px 20px}
+article code{color:#136758;font-weight:bold}footer{padding:24px 0;color:#48615f;font-size:14px} @media(max-width:620px){article{grid-template-columns:1fr;gap:5px}section{padding:22px 0}}
+</style></head><body>
+<header><div class="banner"><small>本地课程项目　 /　 版本 2.1</small><h1>StudyMind</h1><p>基于 MCP 与 Agent Skills 的课件解析与个性化智能复习助手</p>
+<small>35 个工具　·　9 个技能　·　按页查证与跨会话复习</small></div></header>
+<main>
+<section><h2>先看一套复习成果</h2>
+<p>下面的演示文件来自随包的自编《操作系统》笔记。试卷共 100 分，涵盖六种题型。示例模拟第一题答错，计划将这道错题排在第一天。打开后可直接打印。</p>
+<div class="row"><a href="examples/notes.html">考前六问</a><a href="examples/exam.html">模拟试卷</a><a href="examples/answers.html">答案与解析</a><a href="examples/errors.html">错题集</a><a href="examples/plan.html">四天复习计划</a><a href="examples/cards.html">翻面卡片</a><a href="examples/cards.csv">卡片 CSV</a><a href="examples/cram.html">30 分钟冲刺</a></div></section>
+<section><h2>换成你自己的课件</h2>
+<p><b>本机项目</b>　在 Codex 中打开包含此页面的 StudyMind-v2.1 文件夹，确认项目可信后新建会话。文件无需复制到项目目录。</p>
+<p><b>ZIP 便携版</b>　解压后在含 server.py 的目录运行 <code>python setup_local.py</code>，脚本会安装项目依赖、验证服务并生成项目配置。然后在 Codex 中打开该目录。</p>
+<p><b>命令行入口</b>　如果项目服务没有自动加载，在该项目目录运行 <code>python start_codex.py</code> 即可为这次 Codex CLI 会话显式指定服务。只验证识别情况可加 <code>--check</code>。</p>
+<p>将例子里的路径换成你自己的 PDF、PPTX 或资料文件夹，下面这段请求可直接使用。</p>
+<pre>请用 StudyMind 导入“D:/复习资料/本学期”，只依据导入成功的文件整理复习笔记。按章节列出核心定义、容易混淆的概念和出处。生成一份 100 分模拟卷，另存答案与解析。我还有 5 天考试，每天能学 45 分钟，请安排复习。</pre>
+<p>如果暂时不接入聊天客户端，可以在已配置的项目目录运行下面的示例，先用本地提取的原句生成笔记、填空题和计划。</p>
+<pre>python quickstart.py "materials/操作系统" --days 5 --minutes 45 --cards --cram 30</pre>
+<p>每次导出的结果都会写到 <code>exports</code>。单独指定一个 PDF 时，默认按文件名建组。无需自行创建课程或题库。</p></section>
+<section><h2>常用的六个技能</h2>
+<article><code>$course-organizer</code><span>导入这个文件夹，标出没有文字层的页，再按章节整理。</span></article>
+<article><code>$course-qa</code><span>请用通俗语言解释第 5 页，并标明原文出处。</span></article>
+<article><code>$exam-preparation</code><span>对比三份课件的定义，给我一份可以打印的考前笔记。</span></article>
+<article><code>$mock-exam</code><span>从课件中出 5 道题，每次只问一道，等我回答再公布解析。</span></article>
+<article><code>$error-training</code><span>找出我上次做错的题，换个情境考我一次。</span></article>
+<article><code>$review-planner</code><span>读取我今天的任务，把已经完成的第一项勾上。</span></article></section>
+<section><h2>三个新增技能</h2>
+<article><code>$study-tutor</code><span>我总把就绪态和运行态搞混。先问一个问题，等我答完再讲。</span></article>
+<article><code>$flashcard-generator</code><span>从这一讲做 12 张翻面卡片，给我 CSV，然后随机抽查。</span></article>
+<article><code>$exam-cram</code><span>只剩 30 分钟，把到期错题排在前面，告诉我哪些章节来不及看。</span></article></section>
+<section><h2>如何验证项目</h2><a href="验收报告.html">查看 V2.0 与 V2.1 的实测对照</a>
+<p>在项目目录执行 <code>python verify.py</code>。它会用临时课件和数据库完成三轮检查，不改你的学习进度。</p>
+<p>组卷优先使用复核草稿。新会话中只传草稿编号给 review_question_draft，可以先看不带拟定答案的题面。只有复解相符的草稿才能走复核发布流程。此功能仍需教师或学生抽查。</p></section>
+<footer>文字 PDF、PPTX、DOCX、Markdown、TXT 可直接使用。旧式 PPT 需要 LibreOffice。图片、公式和扫描页需核对原件。自测成绩只作学习参考。详见同目录 README.md。</footer>
+</main></body></html>
