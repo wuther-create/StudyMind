@@ -1,0 +1,3 @@
+interface:
+  display_name: "复习计划"
+  short_description: "根据考试日期安排跨天任务，查询进度或根据已完成内容重新排期"

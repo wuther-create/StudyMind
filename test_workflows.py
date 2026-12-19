@@ -1,4 +1,4 @@
-"""九种 Skill 场景的 MCP 合同测试。只在临时副本操作，不调用在线模型。"""
+"""十一种 Skill 场景的 MCP 合同测试。只在临时副本操作，不调用在线模型。"""
 import asyncio
 import csv
 from datetime import date,timedelta
@@ -19,7 +19,7 @@ async def exercise(tmp):
     def scenario(name):
         nonlocal skill
         skill=name
-        result[skill]=[]
+        result.setdefault(skill,[])
         content=(HERE/".agents"/"skills"/name/"SKILL.md").read_text(encoding="utf8")
         assert f"name: {name}\n" in content and "description:" in content
     async def call(tool,fail=False,**args):
@@ -63,6 +63,22 @@ async def exercise(tmp):
         assert len(compare["chapters"])==3
         meta=await call("sync_course",course=course)
         assert len(meta["documents"])==3
+        syllabus=tmp/"考纲.md"
+        syllabus.write_text("# 考试要求\n一、解释阻塞解除。\n二、给出银行家算法的完整运算步骤。",encoding="utf8")
+        outline_id=(await call("import_materials",course="备注测试",path=str(syllabus)))["doc_ids"][0]
+
+        scenario("syllabus-audit")
+        files={x["name"]:x for x in (await call("list_documents",course="备注测试"))["documents"]}
+        chosen=[files["进程.pptx"]["doc_id"],files["英文术语.pdf"]["doc_id"]]
+        assert outline_id not in chosen
+        assert "银行家算法" in (await call("read_pages",doc_id=outline_id))["parts"][0]["body"]
+        limited=dict(course="备注测试",doc_ids=chosen)
+        assert not (await call("search_notes",query="银行家算法",**limited))["hits"]
+        found=(await call("search_notes",query="阻塞解除",**limited))["hits"][0]
+        source=await call("get_source",source_id=found["source_id"])
+        assert source["doc_id"]==chosen[0] and source["page"]==2 and "等待的事件完成" in source["body"]
+        gap=await call("read_pages",doc_id=chosen[1],start=3)
+        assert not gap["parts"] and any("第3页" in w for w in gap["warnings"])
 
         scenario("course-qa")
         params=dict(course="跨学科")
@@ -152,6 +168,21 @@ async def exercise(tmp):
             assert list(csv.reader(f))[1][1]=="就绪态"
         cid=deck["card_ids"][0]
         assert "back" not in (await call("due_flashcards",course=course))["cards"][0]
+
+        scenario("daily-review")
+        stamp=(tmp/"study.sqlite3").read_bytes()
+        selected=dict(course=course,doc_ids=[found["doc_id"]])
+        queue=await call("review_queue",**selected)
+        waiting=(await call("pending_questions",mode="review",**selected))["pending"]
+        assert queue["items"][0]["pending_question_id"]==waiting[0]["question_id"]==new["question_id"]
+        today=await call("get_study_plan",day=queue["today"],**selected)
+        assert today["days"][0]["tasks"][0]["review_ids"]==[qid]
+        assert today["days"][0]["tasks"][0]["done"]
+        due=await call("due_flashcards",shuffle=False,**selected)
+        assert due["total"]==1 and due["cards"][0]["id"]==cid
+        assert (tmp/"study.sqlite3").read_bytes()==stamp
+
+        scenario("flashcard-generator")
         assert not (await call("flip_flashcard",card_id=cid))["updated"]
         assert (await call("flip_flashcard",card_id=cid,remembered=False))["streak"]==0
         assert (await call("flip_flashcard",card_id=cid,remembered=True))["streak"]==1
@@ -176,9 +207,9 @@ async def exercise(tmp):
         await invoke("import_materials",path=str(f),course=course)
         assert (await invoke("flip_flashcard",card_id=cid))["streak"]==1
         assert len((await invoke("pending_questions",course=course,mode="review"))["pending"])==1
-    assert len(touched)==35 and len(result)==9,(len(touched),len(result))
+    assert len(touched)==35 and len(result)==11,(len(touched),len(result))
     return {"workflows":result,"tools_called":len(touched),"subject_top1":sum(hits),
-            "tests":"九个 Skill 的 MCP 合同与模拟交互，不包含生成模型的自动路由或内容质量评分。"}
+            "tests":"11 个 Skill 的 MCP 合同与模拟交互，不包含生成模型的自动路由或内容质量评分。"}
 
 if __name__=="__main__":
     if not __debug__: raise RuntimeError("请移除 -O 参数")

@@ -1,0 +1,3 @@
+interface:
+  display_name: "模拟考试"
+  short_description: "按课件出卷和复核答案，逐题自测、继续原试卷或核对自评"

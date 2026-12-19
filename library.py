@@ -2,6 +2,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from collections import Counter
+from functools import lru_cache
 import hashlib
 import os
 import re
@@ -192,12 +193,39 @@ def points(text):
     return sorted(dict.fromkeys(lines),key=weight,reverse=True)[:4] or [text[:150]]
 
 
+_LATIN = re.compile(r"[a-z0-9]+(?:/[a-z0-9]+)*(?:\+\+|#)?")
+_WORDS = re.compile(r"[一-鿿]+|" + _LATIN.pattern)
+_BILINGUAL = re.compile(r"([一-鿿]{2,10})[（(]([a-zA-Z0-9/-]{2,16})[)）]")
+
+
+def _terms(text):
+    for word in _WORDS.findall(unicodedata.normalize("NFKC",text).lower()):
+        if word[0].isascii():
+            yield word
+        else:
+            for i in range(len(word)-1):
+                yield word[i:i+2]
+
+
 def tokens(query):
-    words=re.findall(r"[一-鿿]+|[a-z0-9]+(?:/[a-z0-9]+)*",unicodedata.normalize("NFKC",query).lower())
-    return {w[i:i+2] for w in words if "一"<=w[0]<="鿿" for i in range(len(w)-1)} | {
-        w for w in words if w[0].isascii()}
+    return set(_terms(query))
 
 
+@lru_cache(maxsize=4096)
+def _acronyms(body):
+    return tuple(_BILINGUAL.findall(body))
+
+
+@lru_cache(maxsize=2048)
+def _features(chapter,body):
+    # 仅按文本缓存分词结果，课程范围、页码、别名及排名均按当前查询重新计算。
+    counts=Counter(_terms(body))
+    return norm(chapter),norm(body),tokens(chapter),counts,sum(counts.values())
+
+
+def _contains(term,text,words):
+    # RAM 不应命中 program。保留 I/O、C++ 和 C# 的词边界。
+    return term in words if term.isascii() and _LATIN.fullmatch(term) else term in text
 
 
 # 初始通用术语表。只启用当前资料内出现的扩展，用户术语可补充或覆盖。
@@ -213,16 +241,21 @@ GLOSSARY={
 
 def rewrite(rows,query,keywords,pairs):
     terms={**GLOSSARY,**pairs}
-    full="\n".join(norm(r["chapter"]+" "+r["body"]) for r in rows)
     expanded=list(dict.fromkeys(x.strip() for x in keywords if x.strip()))
-    q=norm(query)
+    q,words=norm(query),tokens(query)
+    def present(term):
+        for r in rows:
+            title,body,head,counts,_=_features(r["chapter"],r["body"])
+            if _contains(term,title,head) or _contains(term,body,counts):
+                return True
+        return False
     for k,values in terms.items():
-        if norm(k) in q:
-            expanded.extend(w for w in values if norm(w) in full)
+        if _contains(norm(k),q,words):
+            expanded.extend(w for w in values if present(norm(w)))
     # 由讲义自动收集双语缩写（例如 先进先出（FIFO））。
     for r in rows:
-        for a,b in re.findall(r"([一-鿿]{2,10})[（(]([a-zA-Z0-9/-]{2,16})[)）]",r["body"]):
-            if norm(b) in q: expanded.append(a)
+        for a,b in _acronyms(r["body"]):
+            if _contains(norm(b),q,words): expanded.append(a)
             if a in q: expanded.append(b)
     return list(dict.fromkeys(expanded))[:30]
 
@@ -233,28 +266,28 @@ def rank(rows,query,keywords,limit):
     if not 1<=limit<=30 or not query.strip():
         raise ValueError("请提供查询词，limit 范围为 1–30")
     keys=tokens(query)
-    extras=set().union(*(tokens(w) for w in keywords))
+    terms=keys.union(*(tokens(w) for w in keywords))
+    q=norm(query)
     phrases=list(dict.fromkeys(norm(w) for w in [query]+keywords if w.strip()))
     df=Counter()
     docs=[]
+    length_sum=0
     for r in rows:
-        title,body=norm(r["chapter"]),norm(r["body"])
-        counts=Counter()
-        for w in re.findall(r"[一-鿿]+|[a-z0-9]+(?:/[a-z0-9]+)*",unicodedata.normalize("NFKC",r["body"]).lower()):
-            if w[0].isascii(): counts[w]+=1
-            else: counts.update(w[i:i+2] for i in range(len(w)-1))
-        length=sum(counts.values())
-        tf={x:counts[x]+2*(x in title) for x in keys|extras if x in title or counts[x]}
-        docs.append((r,title,body,length,tf))
+        title,body,head,counts,length=_features(r["chapter"],r["body"])
+        length_sum+=length
+        tf={x:counts[x]+2*(x in head) for x in terms if x in head or x in counts}
+        exact={x:7 if _contains(x,title,head) else 4 for x in phrases
+               if _contains(x,title,head) or _contains(x,body,counts)}
+        if not tf and not exact:
+            continue
+        docs.append((r,length,tf,exact))
         df.update(tf.keys())
-    n=len(docs)
-    avg=max(1,sum(x[3] for x in docs)/max(n,1))
+    n=len(rows)
+    avg=max(1,length_sum/max(n,1))
     hits=[]
-    for r,title,body,length,tf in docs:
-        exact=[x for x in phrases if x in title or x in body]
-        if not tf and not exact: continue
+    for r,length,tf,exact in docs:
         score=sum(math.log(1+(n-df[x]+.5)/(df[x]+.5))*f*2.3/
                   (f+1.3*(.25+.75*length/avg))*(1 if x in keys else .65) for x,f in tf.items())
-        score+=sum((7 if x in title else 4)*(1.3 if x==norm(query) else 1) for x in exact)
+        score+=sum(weight*(1.3 if x==q else 1) for x,weight in exact.items())
         hits.append({**r,"score":round(score,4),"matches":sorted(set(tf)|set(exact))})
     return sorted(hits,key=lambda r:-r["score"])[:limit]

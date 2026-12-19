@@ -1,0 +1,4 @@
+interface:
+  display_name: "考纲查漏"
+  short_description: "对照老师给的考纲逐项检查课件依据，定位缺失内容与待核对的页码"
+  default_prompt: "用 $syllabus-audit 对照老师给的考纲和这两份讲义，列出有依据、缺步骤和需要核对原页的考点。"

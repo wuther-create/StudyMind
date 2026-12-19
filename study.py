@@ -1,7 +1,8 @@
 """讲义、试卷与按日复习安排。"""
 from collections import defaultdict
 from datetime import date,timedelta
-from pydantic import BaseModel,Field
+from typing_extensions import NotRequired, TypedDict
+from pydantic import RootModel, BaseModel, Field
 import json
 import re
 import core
@@ -9,6 +10,104 @@ from core import mcp, store, material, uid
 import library
 import quiz
 import render as html
+
+
+class NotesResult(TypedDict):
+    path: str
+    sections: int
+    sources_used: int
+    sources_available: int
+
+
+class ExamResult(TypedDict):
+    exam: str
+    answers: str
+    points: int
+    count: int
+    exam_id: str
+    question_ids: list[str]
+    mode: str
+    warnings: list[str]
+
+
+class ExamList(TypedDict):
+    exams: list[dict[str, object]]
+
+
+class PlanResult(TypedDict):
+    plan_id: str
+    path: str
+    day_count: int
+    first_day: dict[str, object]
+    topics: int
+    scheduled: int
+    omitted: list[str]
+    warnings: list[str]
+    doc_ids: list[str]
+    previous_plan_id: str | None
+    carried_topics: int
+
+
+class PlanViewData(TypedDict):
+    days: list[dict[str, object]]
+    plan_id: NotRequired[str]
+    course: NotRequired[str]
+    exam_date: NotRequired[str]
+    omitted: NotRequired[list[str]]
+    doc_ids: NotRequired[list[str]]
+    previous_plan_id: NotRequired[str | None]
+    excluded_tasks: NotRequired[int]
+    scope_note: NotRequired[str]
+
+
+class PlanView(RootModel[PlanViewData]):
+    pass
+
+
+class PlanStatus(TypedDict):
+    completed: int
+    total: int
+    path: str
+
+
+class Deck(TypedDict):
+    path: str
+    csv: str
+    card_ids: list[str]
+    count: int
+
+
+class CardFront(TypedDict):
+    id: str
+    front: str
+    streak: int
+    due: str
+    doc_id: str | None
+    source_id: str
+
+
+class DueCards(TypedDict):
+    cards: list[CardFront]
+    total: int
+
+
+class CardBack(TypedDict):
+    back: str
+    quote: str
+    file: str
+    location: str
+    due: str
+    streak: int
+    updated: bool
+
+
+class CramResult(TypedDict):
+    path: str
+    minutes: int
+    agenda: list[dict[str, object]]
+    selected: list[dict[str, object]]
+    omitted: list[str]
+    questions: int
 
 
 class Note(BaseModel):
@@ -19,9 +118,9 @@ class Note(BaseModel):
     recall:str=""
 
 
-@mcp.tool()
+@mcp.tool(annotations=core.APPEND)
 def export_notes(course:str,doc_ids:list[str]|None=None,notes:list[Note]|None=None,
-                 title:str="") -> dict:
+                 title:str="") -> NotesResult:
     """导出复习资料。省略 notes 为本地摘录，传入模型整理的 notes 时校验每条原文依据。"""
     with store() as db:
         rows=material(db,course,doc_ids)
@@ -112,10 +211,10 @@ def papers(title,course,exam_id,questions,rows):
             "answers":html.save(title,"参考答案",desc,"".join(solutions)),"points":total}
 
 
-@mcp.tool()
+@mcp.tool(annotations=core.UPDATE)
 def export_exam(course:str,title:str="",doc_ids:list[str]|None=None,
                 questions:list[quiz.Question]|None=None,count:int=10,
-                expected_points:int|None=None,draft_ids:list[str]|None=None) -> dict:
+                expected_points:int|None=None,draft_ids:list[str]|None=None) -> ExamResult:
     """优先传已复核 draft_ids；兼容 questions 直接组卷。两者都省略时按原句自动生成填空。"""
     if not 1<=count<=200:
         raise ValueError("自动题数应为 1–200")
@@ -151,8 +250,8 @@ def export_exam(course:str,title:str="",doc_ids:list[str]|None=None,
                        ([] if draft_ids else ["直接传题未进行独立复核，请核对标准答案"])}
 
 
-@mcp.tool()
-def list_exams(course:str) -> dict:
+@mcp.tool(annotations=core.READ)
+def list_exams(course:str) -> ExamList:
     """查找试卷编号、题量、完成情况。"""
     with store() as db:
         rows=db.execute("""SELECT e.exam_id,e.title,e.created,count(*) AS total,
@@ -174,32 +273,60 @@ def _plan_file(course,deadline,days,omitted=None):
     return html.save(course,"复习计划","考试日期 "+deadline+"　·　先处理到期错题，再安排剩余内容","".join(body))
 
 
-@mcp.tool()
+def _previous_progress(db, course, previous_id, doc_ids):
+    """按稳定片段 ID 继承已完成的精读。旧计划只读，未变更的范围自动沿用。"""
+    if not previous_id:
+        return doc_ids,set()
+    old=db.execute("""SELECT p.days,c.doc_ids,c.studied_ids FROM plans p
+                   LEFT JOIN plan_context c USING(plan_id)
+                   WHERE p.plan_id=? AND p.course=?""",(previous_id,course)).fetchone()
+    if not old:
+        raise ValueError("原计划不存在或不属于当前课程")
+    if doc_ids is None:
+        if not old["doc_ids"]:
+            raise ValueError("旧版计划没有保存完整课件范围，重排时请显式传入 doc_ids")
+        doc_ids=json.loads(old["doc_ids"])
+    studied=set(json.loads(old["studied_ids"] or "[]"))
+    for day in json.loads(old["days"]):
+        for task in day["tasks"]:
+            # V2.1 只有任务名称，不能把完成回忆或自测当成已精读。
+            is_study=task.get("kind")=="study" if "kind" in task else task["task"].startswith(
+                ("精读并整理关键概念","速查一个定义与原句"))
+            if task["done"] and is_study:
+                studied.update(task["source_ids"])
+    return doc_ids,studied
+
+
+@mcp.tool(annotations=core.APPEND)
 def create_review_plan(course:str,exam_date:str,daily_minutes:int=60,
-                       doc_ids:list[str]|None=None,focus:list[str]|None=None) -> dict:
-    """生成并保存今日至考试前一天的日程，日期 YYYY-MM-DD。按到期错题、历史失误、指定重点安排。"""
+                       doc_ids:list[str]|None=None,focus:list[str]|None=None,
+                       previous_plan_id:str="") -> PlanResult:
+    """生成今日至考前一天的新计划。传 previous_plan_id 重排，沿用已读进度和课件范围，保留旧计划。"""
     start=core.today()
     deadline=date.fromisoformat(exam_date)
     length=(deadline-start).days
     if not 1<=length<=366 or not 10<=daily_minutes<=720:
         raise ValueError("考试须在未来 1–366 天内，每天 10–720 分钟")
     with store(True) as db:
+        doc_ids,studied=_previous_progress(db,course,previous_plan_id,doc_ids)
         rows=material(db,course,doc_ids)
+        documents=sorted({r["doc_id"] for r in rows if r["doc_id"]})
+        studied.intersection_update(r["source_id"] for r in rows)
         scores=defaultdict(int)
-        due={}
-        for q in db.execute("""SELECT q.source_id,r.due FROM questions q JOIN reviews r ON r.root_id=q.question_id
+        due=defaultdict(list)
+        for q in db.execute("""SELECT q.source_id,r.due,r.root_id FROM questions q JOIN reviews r ON r.root_id=q.question_id
                 JOIN sources s USING(source_id) WHERE s.active=1 AND s.course=?""",(course,)):
             sid=q["source_id"]
             scores[sid]+=1
             if q["due"]:
-                due[sid]=min(due.get(sid,q["due"]),q["due"])
+                due[sid].append((q["due"],q["root_id"]))
         groups={}
+        section_sizes=defaultdict(int)
         for r in rows:
             # 长章节每三个片段作为一个学习单元，避免把整本教材塞进一次任务。
             key=(r["doc_id"],r["chapter"])
-            k=(*key,len(groups.get((*key,0),{}).get("ids",[]))//3)
-            while k in groups and len(groups[k]["ids"])>=3:
-                k=(*key,k[2]+1)
+            k=(*key,section_sizes[key]//3)
+            section_sizes[key]+=1
             g=groups.setdefault(k,dict(label=r["file"]+" / "+r["chapter"],score=0,due=[],pages=[],ids=[]))
             sid=r["source_id"]
             g["pages"].append(r["page"])
@@ -207,15 +334,18 @@ def create_review_plan(course:str,exam_date:str,daily_minutes:int=60,
             g["score"]+=scores[sid]
             if json.loads(r["emphasis_json"]) or re.search("重点|必考|务必|难点",r["body"]):
                 g["score"]+=2
-            if sid in due:
-                g["due"].append(due[sid])
+            g["due"].extend(due.get(sid,()))
             if any(x.strip() and x in r["chapter"]+" "+r["body"] for x in (focus or [])):
                 g["score"]+=100
-        topics=sorted(groups.values(),key=lambda g:(not any(d<=start.isoformat() for d in g["due"]),-g["score"]))
-        for g in topics:
+        for g in groups.values():
+            g["studied"]=set(g["ids"])<=studied
+            g["first_due"]=min((d for d,_ in g["due"]),default=None)
             g["label"]+=f"（第 {min(g['pages'])}–{max(g['pages'])} 页或节）"
+        topics=sorted(groups.values(),key=lambda g:(g["first_due"] or "9999-12-31",-g["score"]))
+        # 已读内容仍参加到期复测。主时段先分给尚未完成的单元。
+        unread=[g for g in topics if not g["studied"]]
         days=[]
-        left=list(topics)
+        left=list(unread)
         reviewed=set()
         for i in range(length):
             day=(start+timedelta(days=i)).isoformat()
@@ -223,45 +353,75 @@ def create_review_plan(course:str,exam_date:str,daily_minutes:int=60,
             recall=max(2,daily_minutes//5)
             main=daily_minutes-check-recall
             capacity=max(1,min(main//10,check//3))
-            ready=[g for g in topics if g["ids"][0] not in reviewed and any(d<=day for d in g["due"])]
-            left.sort(key=lambda g:(g not in ready,-g["score"]))
+            ready=[g for g in topics if g["ids"][0] not in reviewed and g["first_due"] and g["first_due"]<=day]
+            ready_ids={g["ids"][0] for g in ready}
+            left.sort(key=lambda g:(g["ids"][0] not in ready_ids,-g["score"]))
             new=bool(left)
             selected=left[:capacity] if new else [topics[i%len(topics)]]
             del left[:capacity]
             review=ready[:max(1,recall//3)] or selected[:1]
-            reviewed.update(g["ids"][0] for g in review if g in ready)
-            def task(text,minutes,gs):
-                return dict(task_id=uid(),task=text+"　"+"；".join(g["label"] for g in gs),
-                     source_ids=[sid for g in gs for sid in g["ids"]],minutes=minutes,done=False)
-            tasks=[task("到期错题换情境复测" if ready else "闭卷回忆",recall,review),
-                   task(("速查一个定义与原句" if main<10 else "精读并整理关键概念") if new else "复述并核对原文",main,selected),
-                   task("做综合自测并订正" if i==length-1 else "自测并记录错因",check,selected)]
+            reviewed.update(g["ids"][0] for g in review if g["ids"][0] in ready_ids)
+            def task(kind,text,minutes,gs):
+                links=[rid for g in gs for d,rid in g["due"] if d<=day] if kind=="review" else []
+                return dict(task_id=uid(),kind=kind,task=text+"　"+"；".join(g["label"] for g in gs),
+                     source_ids=[sid for g in gs for sid in g["ids"]],review_ids=links,minutes=minutes,done=False)
+            tasks=[task("review" if ready else "recall","到期错题换情境复测" if ready else "闭卷回忆",recall,review),
+                   task("study" if new else "consolidate",
+                        ("速查一个定义与原句" if main<10 else "精读并整理关键概念") if new else "复述并核对原文",main,selected),
+                   task("practice","做综合自测并订正" if i==length-1 else "自测并记录错因",check,selected)]
             days.append(dict(date=day,focus="到期错题优先" if ready else ("考前自测" if i==length-1 else "知识梳理"),tasks=tasks))
         pid=uid()
         omitted=[g["label"] for g in left]
         db.execute("INSERT INTO plans VALUES(?,?,?,?)",(pid,course,exam_date,json.dumps(days,ensure_ascii=False)))
         db.execute("INSERT INTO plan_scope VALUES(?,?)",(pid,json.dumps(omitted,ensure_ascii=False)))
+        db.execute("INSERT INTO plan_context VALUES(?,?,?,?)",
+                   (pid,json.dumps(documents),json.dumps(sorted(studied)),previous_plan_id or None))
         path=_plan_file(course,exam_date,days,omitted)
     return dict(plan_id=pid,path=path,day_count=length,first_day=days[0],topics=len(topics),
-                scheduled=len(topics)-len(omitted),omitted=omitted,
+                scheduled=len(unread)-len(omitted),omitted=omitted,doc_ids=documents,
+                previous_plan_id=previous_plan_id or None,carried_topics=len(topics)-len(unread),
                 warnings=[f"时间不足，{len(omitted)} 项未排入主学习时段，详见清单"] if omitted else [])
 
 
-@mcp.tool()
-def get_study_plan(course:str,plan_id:str="",day:str="") -> dict:
-    """读取指定或最新计划。day 可传 YYYY-MM-DD，只返回该天。"""
+@mcp.tool(annotations=core.READ)
+def get_study_plan(course:str,plan_id:str="",day:str="",doc_ids:list[str]|None=None) -> PlanView:
+    """读取指定或最新计划。day 为 YYYY-MM-DD。限定课件时只显示来源完全在范围内且仍有效的任务。"""
     with store() as db:
+        if doc_ids is not None:
+            where,args=core.activity_scope(db,course,doc_ids)
         row=db.execute("""SELECT * FROM plans WHERE course=? AND (plan_id=? OR ?='')
                        ORDER BY rowid DESC LIMIT 1""",(course,plan_id,plan_id)).fetchone()
         if not row:
             return {"days":[]}
         rest=db.execute("SELECT omitted FROM plan_scope WHERE plan_id=?",(row["plan_id"],)).fetchone()
-        return {**dict(row),"omitted":json.loads(rest[0]) if rest else [],
-                "days":[d for d in json.loads(row["days"]) if not day or d["date"]==day]}
+        days=[d for d in json.loads(row["days"]) if not day or d["date"]==day]
+        result={**dict(row),"omitted":json.loads(rest[0]) if rest else [],"days":days}
+        # 只读访问旧版数据库时不触发建表。
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='plan_context'").fetchone():
+            ctx=db.execute("SELECT * FROM plan_context WHERE plan_id=?",(row["plan_id"],)).fetchone()
+            if ctx:
+                result.update(doc_ids=json.loads(ctx["doc_ids"]),previous_plan_id=ctx["previous_id"])
+        if doc_ids is not None:
+            allowed={r[0] for r in db.execute(
+                "SELECT s.source_id FROM sources s JOIN parts p USING(source_id)"+where,args)}
+            removed=0
+            for d in days:
+                tasks=d["tasks"]
+                d["tasks"]=[t for t in tasks if t["source_ids"] and set(t["source_ids"])<=allowed]
+                if len(d["tasks"])!=len(tasks):
+                    removed+=len(tasks)-len(d["tasks"])
+                    d["focus"]="限定课件内的任务"
+            result["excluded_tasks"]=removed
+            if not result.get("doc_ids") or not set(result["doc_ids"])<=set(doc_ids):
+                result.pop("omitted")
+                result["scope_note"]="仅显示所选文档中的完整任务，已隐藏原计划的全范围遗漏清单。"
+                if "doc_ids" in result:
+                    result["doc_ids"]=sorted(set(result["doc_ids"]) & set(doc_ids))
+        return result
 
 
-@mcp.tool()
-def update_task_status(plan_id:str,task_id:str,done:bool=True) -> dict:
+@mcp.tool(annotations=core.UPDATE)
+def update_task_status(plan_id:str,task_id:str,done:bool=True) -> PlanStatus:
     """仅当用户报告完成或要求取消完成时调用。输出新计划快照。"""
     with store(True) as db:
         r=db.execute("SELECT * FROM plans WHERE plan_id=?",(plan_id,)).fetchone()
@@ -286,9 +446,9 @@ class Flashcard(BaseModel):
     quote:str
 
 
-@mcp.tool()
+@mcp.tool(annotations=core.APPEND)
 def export_flashcards(course:str,doc_ids:list[str]|None=None,cards:list[Flashcard]|None=None,
-                      count:int=20) -> dict:
+                      count:int=20) -> Deck:
     """生成本地翻面卡片、UTF-8 CSV，加入间隔复习。可传入基于原文的自定义问答卡。"""
     import csv
     if not 1<=count<=200: raise ValueError("count 范围 1–200")
@@ -329,19 +489,26 @@ def export_flashcards(course:str,doc_ids:list[str]|None=None,cards:list[Flashcar
         return dict(path=path,csv=str(path_csv),card_ids=list(records),count=len(records))
 
 
-@mcp.tool()
-def due_flashcards(course:str,limit:int=10,shuffle:bool=True) -> dict:
-    """抽取本课程当前到期的卡片，只展示正面。"""
+@mcp.tool(annotations=core.READ)
+def due_flashcards(course:str,limit:int=10,shuffle:bool=True,
+                   doc_ids:list[str]|None=None) -> DueCards:
+    """按课程和可选 doc_ids 抽取今天到期的卡片。返回总量、正面和来源编号，隐藏答案。"""
     if not 1<=limit<=100: raise ValueError("limit 范围 1–100")
     with store() as db:
-        sql="""SELECT c.id,c.front,c.streak,c.due FROM cards c JOIN sources s USING(source_id)
-               WHERE s.course=? AND s.active=1 AND c.due<=? ORDER BY """
+        where,args=core.activity_scope(db,course,doc_ids)
+        sql="""SELECT c.id,c.front,c.streak,c.due,c.source_id,p.doc_id,count(*) OVER() AS total
+               FROM cards c JOIN sources s USING(source_id) LEFT JOIN parts p USING(source_id)
+               """+where+" AND c.due<=? ORDER BY "
         sql+=("random()" if shuffle else "c.due,c.rowid")+" LIMIT ?"
-        return {"cards":[dict(r) for r in db.execute(sql,(course,core.today().isoformat(),limit))]}
+        rows=[dict(r) for r in db.execute(sql,(*args,core.today().isoformat(),limit))]
+        total=rows[0]["total"] if rows else 0
+        for card in rows:
+            del card["total"]
+        return {"cards":rows,"total":total}
 
 
-@mcp.tool()
-def flip_flashcard(card_id:str,remembered:bool|None=None) -> dict:
+@mcp.tool(annotations=core.UPDATE)
+def flip_flashcard(card_id:str,remembered:bool|None=None) -> CardBack:
     """不传 remembered 仅翻面。学生明确反馈后记录，间隔 1/3/7/14/30 天，不记得则当天重练。"""
     from datetime import datetime,timezone
     with store(remembered is not None) as db:
@@ -360,20 +527,21 @@ def flip_flashcard(card_id:str,remembered:bool|None=None) -> dict:
                     due=due,streak=streak,updated=updated)
 
 
-@mcp.tool()
-def exam_cram(course:str,minutes:int,doc_ids:list[str]|None=None,focus:list[str]|None=None) -> dict:
+@mcp.tool(annotations=core.APPEND)
+def exam_cram(course:str,minutes:int,doc_ids:list[str]|None=None,focus:list[str]|None=None) -> CramResult:
     """考前限时冲刺。按错题、指定范围和强调信号选段，列出未排入项，随附原句回忆练习。"""
     if not 10<=minutes<=720: raise ValueError("冲刺时长为 10–720 分钟")
     with store() as db:
         rows=material(db,course,doc_ids)
         errors={r[0] for r in db.execute("""SELECT q.source_id FROM reviews v JOIN questions q
-                  ON q.question_id=v.root_id WHERE v.due IS NOT NULL""")}
+                  ON q.question_id=v.root_id JOIN sources s USING(source_id)
+                  WHERE s.course=? AND s.active=1 AND v.due<=?""",(course,core.today().isoformat()))}
     buckets={}
     for r in rows:
         flags=core.cues(r)
         reasons=[]
         score=0
-        if r["source_id"] in errors: reasons.append("待复习错题"); score+=100
+        if r["source_id"] in errors: reasons.append("到期错题"); score+=100
         if any(x.strip() and x in r["chapter"]+r["body"] for x in (focus or [])):
             reasons.append("指定重点"); score+=80
         if any(x["kind"]=="课件明确标记" for x in flags):

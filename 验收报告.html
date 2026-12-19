@@ -1,25 +1,39 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StudyMind V2.1 · 升级验收</title><style>
-*{box-sizing:border-box}body{margin:0;color:#183c3c;background:#f7f6ef;font:16px/1.78 "Microsoft YaHei",sans-serif}
-header{background:#103b40;color:#fff;padding:36px 0;border-top:7px solid #eeb971}main,.wrap{width:min(948px,92%);margin:auto}
-header small{color:#a2e7ca;letter-spacing:2px}h1{font-size:clamp(26px,4vw,38px);margin:8px 0;line-height:1.34}h2{margin:0 0 12px;font-size:22px}section{padding:25px 0;border-bottom:1px solid #bdd5cd}header p{margin-bottom:0}table{width:100%;border-collapse:collapse;font-size:14px;background:white}td,th{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid #c7d9d3}th{background:#dcece4}article{overflow-x:auto}b,a{color:#116654}.old{color:#9d411c}code{font:14px Consolas,monospace}aside{background:#e5f1eb;border-left:4px solid #168063;padding:16px 19px}li{margin-bottom:8px}footer{padding:17px 0;color:#4b6967}
-@media(max-width:580px){table{min-width:570px}}@media print{body{background:white}header{padding:10px 0;background:white;color:#143c3f}tr{break-inside:avoid}h2{break-after:avoid}article{overflow:visible}td,th{font-size:10pt;padding:4px 8px}}
-</style></head><body><header><div class="wrap"><small>STUDYMIND　/　V2.1　/　本地验收</small>
-<h1>上次未通过的 7 项已全部通过</h1><p>同一份扩展脚本　·　V2.0 通过 9 / 16　·　V2.1 通过 16 / 16</p></div></header><main>
-<section><h2>如何解读这次测试</h2>
-<p>使用 Windows、Python 3.14、本地 SQLite 和真实 MCP 标准输入输出连接。两版均使用临时副本、自编资料及合成测试文件。原扩展脚本按字节保留，题目、判定条件和测试文件构造方式均未改动。</p>
-<aside>本机 Codex 在隔离配置下识别到 9 个 Skill 和 35 个工具。9 个 Skill 通过格式校验。工作流测试用预先设计的学生回答和工具参数完成调用，未让在线模型自主选择 Skill 或独立评价答案。</aside></section>
-<section><h2>一　16 项对照结果</h2><article><table><thead><tr><th>编号</th><th>验收项</th><th>V2.0</th><th>V2.1</th></tr></thead><tbody><tr><td>01</td><td>损坏文件单独报告</td><td><b>通过</b></td><td><b>通过</b></td></tr><tr><td>02</td><td>跨 PDF、PPTX、DOCX 检索</td><td><b>通过</b></td><td><b>通过</b></td></tr><tr><td>03</td><td>备注默认关闭且表格可读</td><td><b>通过</b></td><td><b>通过</b></td></tr><tr><td>04</td><td>150 页 PDF 翻页取完</td><td><b>通过</b></td><td><b>通过</b></td></tr><tr><td>05</td><td>第 150 页内容准确</td><td><b>通过</b></td><td><b>通过</b></td></tr><tr><td>06</td><td>重新导入失败后旧结果有版本警告或被隐藏</td><td><span class="old">未通过</span></td><td><b>通过</b></td></tr><tr><td>07</td><td>保留大小写语义的填空题</td><td><span class="old">未通过</span></td><td><b>通过</b></td></tr><tr><td>08</td><td>允许区分大小写的有效选项</td><td><span class="old">未通过</span></td><td><b>通过</b></td></tr><tr><td>09</td><td>引文真实但标准答案矛盾时阻止发布或提示复核</td><td><span class="old">未通过</span></td><td><b>通过</b></td></tr><tr><td>10</td><td>失效来源不再参与复习</td><td><b>通过</b></td><td><b>通过</b></td></tr><tr><td>11</td><td>当前成绩与已失效题目的历史得分分离</td><td><span class="old">未通过</span></td><td><b>通过</b></td></tr><tr><td>12</td><td>每日用时与重点排序</td><td><b>通过</b></td><td><b>通过</b></td></tr><tr><td>13</td><td>时间不足时优先分配可完成的小批任务</td><td><span class="old">未通过</span></td><td><b>通过</b></td></tr><tr><td>14</td><td>材料不足时减少题数并提示</td><td><b>通过</b></td><td><b>通过</b></td></tr><tr><td>15</td><td>试卷和答案独立导出</td><td><b>通过</b></td><td><b>通过</b></td></tr><tr><td>16</td><td>同名文件可从导出引用中区分</td><td><span class="old">未通过</span></td><td><b>通过</b></td></tr></tbody></table></article>
-<ul><li><b>资料有效性</b>　空文件重导失败后，旧考场不再作为可用证据。恢复原文后已有卡片及其进度仍在。两份同名笔记通过父目录和短编号区分。</li>
-<li><b>评分</b>　MB 与 Mb 可以同时出现在选择题中。严格模式下标准答案为 MB 时提交 Mb 判错。旧题计分从当前成绩移到历史。原文、解析与拟定字母相冲突的示例被拒绝。</li>
-<li><b>复核</b>　草稿返回题干和原文，隐藏答案。错误的复解结果不能发布；一致的结果可发布一次。兼容接口允许直接传题，语义是否正确仍需复核。</li>
-<li><b>复习预算</b>　100 个专题、10 分钟时保留 2 分钟回忆、5 分钟主任务、3 分钟自测。主任务从 100 个专题缩为 1 个，余下 99 项列入未排入清单。</li></ul></section>
-<section><h2>二　同组口语检索问题</h2>
-<p>只传原问题，不由测试脚本额外提供关键词。第一条命中由 3/10 提高到 9/10，前三条由 7/10 提高到 10/10。表中数字为目标小节的排序位置。相同讲义、相同问题，初始词表参考了原有样例，因此该结果用于回归比较。</p>
-<article><table><thead><tr><th>问题</th><th>目标章节</th><th>V2.0</th><th>V2.1</th></tr></thead><tbody><tr><td>进程被唤醒后去哪</td><td>阻塞解除</td><td>2</td><td>1</td></tr><tr><td>读盘结束后能直接跑吗</td><td>阻塞解除</td><td>未命中</td><td>1</td></tr><tr><td>分给我的 CPU 时间用完了会怎么样</td><td>时间片耗尽</td><td>1</td><td>1</td></tr><tr><td>几个任务互相卡住需要满足什么要求</td><td>死锁的必要条件</td><td>3</td><td>1</td></tr><tr><td>如何避免大家拿着锁互相等</td><td>资源有序分配</td><td>未命中</td><td>2</td></tr><tr><td>新来的和最近用过的，谁先被淘汰</td><td>页面置换</td><td>1</td><td>1</td></tr><tr><td>想读的那一页还没装进内存怎么办</td><td>缺页处理</td><td>2</td><td>1</td></tr><tr><td>逻辑地址转换时哪一部分保持原样</td><td>分页与页表</td><td>1</td><td>1</td></tr><tr><td>程序已经准备好了但还没抢到 CPU 属于哪种情况</td><td>三态模型</td><td>未命中</td><td>1</td></tr><tr><td>同一个程序里的执行单元共用什么东西</td><td>进程与线程</td><td>2</td><td>1</td></tr></tbody></table></article>
-<p>另用会计、生态学、经济学、统计学、信号处理各一段自编材料与一道问题做冒烟测试，首条均命中，共 5/5。这些问题有词面线索。检索命中不等于最终模型答对，150 页 PDF 使用两页文本重复生成，仅验证分页。</p></section>
-<section><h2>三　九个工作流实际调用记录</h2><article><table><thead><tr><th>Skill</th><th>测试调用的 MCP 工具</th></tr></thead><tbody><tr><td><code>course-organizer</code></td><td>scan_folder、list_courses、import_materials、list_documents、analyze_materials、compare_documents、sync_course</td></tr><tr><td><code>course-qa</code></td><td>search_notes、set_course_terms</td></tr><tr><td><code>exam-preparation</code></td><td>get_knowledge_tree、export_notes</td></tr><tr><td><code>mock-exam</code></td><td>validate_question、save_question_draft、review_question_draft、export_exam、list_exams、begin_question、submit_answer、get_question_history、record_reflection</td></tr><tr><td><code>error-training</code></td><td>diagnose_error、review_queue、export_wrong_book、save_question_draft、review_question_draft、create_question、pending_questions、study_report</td></tr><tr><td><code>review-planner</code></td><td>create_review_plan、update_task_status、get_study_plan</td></tr><tr><td><code>study-tutor</code></td><td>read_pages、get_source、get_question_history、study_report</td></tr><tr><td><code>flashcard-generator</code></td><td>export_flashcards、due_flashcards、flip_flashcard</td></tr><tr><td><code>exam-cram</code></td><td>exam_cram</td></tr></tbody></table></article>
-<p>额外断言包括显式粗体、字号和色彩识别，原文引用失效，跨课程术语隔离，盲审题面不泄露答案，错误草稿被退回，翻面不自动加分，以及重启后恢复错因、学习计划和卡片状态。</p></section>
-<section><h2>四　复现</h2><p>打开项目目录运行 <code>python verify.py</code>。程序会依次运行基础回归、原版扩展脚本和九组工作流。原始结果在 <code>evidence/</code> 下。首次使用便携版请先运行 <code>python setup_local.py</code>。</p>
-<p>未测试真实个人课件、旧版 PPT 转换和在线模型自动路由。图片 OCR、向量检索未纳入本版。</p></section>
-<footer><a href="开始使用.html">返回使用指南和示例</a></footer></main></body></html>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyMind V2.2 · 验收报告</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#193c3c;background:#f7f6f0;font:16px/1.75 "Microsoft YaHei","PingFang SC",sans-serif}
+.wrap,main{width:min(920px,91%);margin:auto}header{background:#103b40;border-top:6px solid #eeb971;color:white;padding:36px 0 38px}
+small{letter-spacing:2px;color:#bce4d0}h1{font-size:clamp(27px,4vw,41px);margin:4px 0 12px;line-height:1.35}
+p{margin:0 0 12px}header p{color:#e1eee7;max-width:750px;margin:0}section{padding:26px 0;border-bottom:1px solid #c4d0c8}
+h2{font-size:22px;margin:0 0 12px}h3{font-size:17px;color:#116654;margin:0 0 8px}.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+article,table{background:white}article{padding:18px 22px;border-top:3px solid #228573}article p:last-child{margin-bottom:0}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;vertical-align:top;padding:10px 14px;border-bottom:1px solid #d4ddd5}th{background:#dcece4}
+td:first-child{font-weight:600}td:nth-child(2){color:#10624d}details{margin-top:15px}summary{font-weight:700;cursor:pointer;color:#115b51}
+a{color:#086451}code{font:14px/1.6 Consolas,monospace;overflow-wrap:anywhere}ol{padding-left:1.6em}footer{padding:20px 0 40px}
+@media(max-width:680px){.cols{grid-template-columns:1fr}td,th{padding:7px;font-size:14px}}@media print{header{background:white;color:#193c3c}header p,small{color:#193c3c}tr,article{break-inside:avoid}}
+</style></head><body>
+<header><div class="wrap"><small>STUDYMIND　 /　 V2.2</small>
+<h1>课件复习助手 · 验收报告</h1><p>11 个项目技能和 35 个 MCP 工具完成加载。新增考纲查漏与今日复习，原有 9 个技能同步更新。全部写入测试使用临时学习库。</p></div></header>
+<main><section><h2>两次学生场景试用</h2><div class="cols">
+<article><h3>考纲和正文在同一本复习册里</h3><p>第一节只列考试要求。排除这部分后，正文能解释就绪态，能说明 FIFO 但缺计算例题，未检出银行家算法的完整推演。</p><p>助手分别标记有依据、部分覆盖、未检出。独立测试还检查了 PDF 无文字层的情况。</p></article>
+<article><h3>只有 12 分钟，只复习指定 PPT</h3><p>助手用 6 分钟安排已有变式，1 分钟抽认同一份 PPT 的卡片，5 分钟自测订正。已完成的精读和另一份 PDF 的卡片均未加入。</p><p>待答变式、到期原题和计划内的复测只算一次。试用前后学习库校验值一致。</p></article>
+</div></section>
+<section><h2>实测范围与结果</h2>
+<table><thead><tr><th>检查项目</th><th>结果</th><th>怎样验证</th></tr></thead><tbody>
+<tr><td>本机发现</td><td>11 个技能<br>35 个工具</td><td>结构校验通过，Codex 在隔离配置中发现全部技能，并加载显式指定的 stdio 服务。</td></tr>
+<tr><td>课件与旧版回归</td><td>通过<br>16 / 16</td><td>临时 PDF、PPTX、DOCX 和损坏文件。10 个口语问题的前三条结果均命中目标。</td></tr>
+<tr><td>技能工作流</td><td>11 / 11</td><td>脚本预设调用顺序，实际调用全部 35 个工具。跨学科固定问题首条命中 5 / 5。</td></tr>
+<tr><td>MCP 专项</td><td>10 / 10</td><td>35 个工具均声明结构化输出和读写提示，其中 17 个只读。检查检索、判分、错误输入和来源更新。</td></tr>
+<tr><td>V2.2 专项</td><td>21 / 21</td><td>覆盖考纲隔离、单文件筛选、跨课程拒绝、变式合并、日期、打卡、计划重排与失效材料。</td></tr>
+<tr><td>技能选用</td><td>15 / 15</td><td>独立助手仅依据技能描述选择，包含 13 条学习请求和 2 条无关请求。此小样本不代表实际使用准确率。</td></tr>
+<tr><td>旧库兼容</td><td>通过</td><td>V2.1 合成库先只读访问，再重新排期和重启。旧计划、答题历史、错题、卡片均能查回，SQLite 完整性检查通过。</td></tr>
+</tbody></table>
+<details><summary>展开 21 项 V2.2 专项检查</summary><ol><li>四个复习查询均支持只读文件范围</li><li>单文件走目录，两文件可对比</li><li>排除考纲本身和未选择的文件</li><li>考纲与讲义同文件时先排除指定考纲片段，再进行检索</li><li>PPT 原页可定位，PDF 无文字层有警告</li><li>限定文档后按 next_offset 访问后续片段</li><li>简答对照要点后等待自评，未提前计分</li><li>同一试卷续答和错题变式分开，题面不含答案</li><li>待答题、变式和错题队列均按原卷与指定课件取交集</li><li>已完成项可排除，待答变式、原题和计划复测可按编号关联</li><li>局部计划隐藏其他文件的任务和遗漏条目</li><li>到期卡按文档过滤，返回准确总量和来源，不泄露背面</li><li>拒绝空范围、混入其他课程或无效文件的查询</li><li>盘点前后数据库和导出文件清单不变</li><li>浏览背面不增加记忆次数</li><li>五分钟低于冲刺工具下限，需给聊天建议</li><li>重排优先未读单元，保留应复测的已读错题、原计划和每日预算</li><li>再次重排继承同范围进度并拒绝跨课程计划</li><li>混合多份材料的任务不冒充单份课件任务</li><li>尚未到期的已答变式不会重复列入今日冲刺</li><li>课件失效时不引用旧卡或把重排范围放大到全课程</li></ol></details>
+<details><summary>展开 15 条技能选用样例</summary><p>NONE 表示不选用 StudyMind 技能。</p><table><thead><tr><th>请求</th><th>选用的技能</th></tr></thead><tbody><tr><td>只列出这个课件目录能读的文件，先别导入。</td><td><code>course-organizer</code></td></tr><tr><td>已经有复习计划了，我昨天没学完，剩下两天重新排一下。</td><td><code>review-planner</code></td></tr><tr><td>老师发了六个考试要求，拿我的两份课件逐项找缺的内容。</td><td><code>syllabus-audit</code></td></tr><tr><td>我选 B，接着刚才那套模拟卷，批完只给下一题。</td><td><code>mock-exam</code></td></tr><tr><td>我来说说进程的状态变化，帮我找漏洞，先别讲正确答案。</td><td><code>study-tutor</code></td></tr><tr><td>只有一刻钟就进考场，速记和自测怎么取舍？</td><td><code>exam-cram</code></td></tr><tr><td>用讲义原话解释这张幻灯片上的 FIFO，给出处。</td><td><code>course-qa</code></td></tr><tr><td>继续把上次做错的题换个情境考我。</td><td><code>error-training</code></td></tr><tr><td>我今天有二十分钟，把待做计划、错题和卡片一起考虑，先做什么？</td><td><code>daily-review</code></td></tr><tr><td>刚才那张卡先让我看背面，别算我记住了。</td><td><code>flashcard-generator</code></td></tr><tr><td>给我一份可打印的分章复习提纲，把易混的概念放一起。</td><td><code>exam-preparation</code></td></tr><tr><td>把明天的篮球训练提醒改到四点。</td><td><code>NONE</code></td></tr><tr><td>只看看原来日程里今天没做完的任务。</td><td><code>review-planner</code></td></tr><tr><td>把课件里讲的几个调度算法做成正反面，给我 CSV。</td><td><code>flashcard-generator</code></td></tr><tr><td>根据这份简历写一封实习求职信。</td><td><code>NONE</code></td></tr></tbody></table></details>
+</section>
+<section><h2>复测方法与限制</h2>
+<p>在项目根目录运行 <code>python verify.py</code> 执行五组本地测试。单独运行 <code>.\.venv\Scripts\python.exe test_v22.py</code> 可查看新版专项检查清单。</p>
+<p>本地脚本不调用在线模型。技能选用与两次独立助手试用另行进行，后者通过只读适配器访问真实 MCP，使用合成课件与学习记录。未对模型自动出题质量、扫描页 OCR 或旧式 PPT 转换做全面评估。</p>
+<p>原地升级保留项目路径。重排 V2.1 历史计划时需要明确指定课件，V2.2 会保存新计划的材料范围。单纯查看已有记录不触发数据库建表。</p>
+</section><footer><a href="开始使用.html">开始使用</a>　·　<a href="evidence/v2.2.json">查看测试数据</a>　·　<a href="验收报告-v2.1.html">查看 V2.1 历史报告</a></footer></main></body></html>

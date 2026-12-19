@@ -1,0 +1,3 @@
+interface:
+  display_name: "引导学习"
+  short_description: "听你复述知识点，对照课件找出遗漏的条件，每次只提示一步"

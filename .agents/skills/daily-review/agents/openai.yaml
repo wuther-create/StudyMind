@@ -1,0 +1,4 @@
+interface:
+  display_name: "今日复习"
+  short_description: "把今天的计划、到期错题与记忆卡合在一起，按可用时间决定先做什么"
+  default_prompt: "用 $daily-review 看看今天的错题、记忆卡和计划。我有 20 分钟，只告诉我先做什么，不更新记录。"

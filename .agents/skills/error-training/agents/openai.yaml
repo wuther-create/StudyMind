@@ -1,0 +1,3 @@
+interface:
+  display_name: "错题训练"
+  short_description: "结合原题与学习记录分析失误，恢复待答变式或开始到期复测"

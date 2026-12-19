@@ -4,11 +4,128 @@ import json
 import re
 import unicodedata
 from typing import Literal
-from pydantic import BaseModel, Field
+from typing_extensions import NotRequired, TypedDict
+from pydantic import RootModel, BaseModel, Field
 import core
 from core import mcp,store,current,uid,material
 import library
 import render as html
+
+class QuestionCard(TypedDict):
+    question_id: str
+    stem: str
+    choices: dict[str, str]
+    kind: str
+    points: int
+    exam_id: str | None
+    review_id: str | None
+
+
+class Pending(TypedDict):
+    pending: list[QuestionCard]
+
+
+class GradeResultData(TypedDict):
+    correct: str
+    quote: str
+    explanation: str
+    file: str
+    location: str
+    saved: bool
+    requires_self_assessment: NotRequired[bool]
+    is_correct: NotRequired[bool]
+    self_assessed: NotRequired[bool]
+    already_recorded: NotRequired[bool]
+    review: NotRequired[dict[str, object] | None]
+
+
+class GradeResult(RootModel[GradeResultData]):
+    pass
+
+
+class ReviewItem(TypedDict):
+    review_id: str
+    due: str
+    streak: int
+    topic: str
+    source_id: str
+    doc_id: str | None
+    stem: str
+    exam_id: str | None
+    pending_question_id: str | None
+
+
+class ReviewQueue(TypedDict):
+    today: str
+    items: list[ReviewItem]
+
+
+class StudyReport(TypedDict):
+    course: str
+    stats: list[dict[str, object]]
+    archived: dict[str, int]
+    self_assessed: int
+    answered: int
+    earned: int
+    possible: int
+    reviews: dict[str, int]
+
+
+class WrongBook(TypedDict):
+    count: int
+    path: str | None
+
+
+class Validation(TypedDict):
+    structure_valid: bool
+    duplicates: list[str]
+    location: str
+    needs_second_solution: bool
+
+
+class QuestionDraft(TypedDict):
+    draft_id: str
+    stem: str
+    choices: list[str]
+    kind: str
+    source_id: str
+    evidence: str
+
+
+class DraftReviewData(TypedDict):
+    draft_id: str
+    stem: NotRequired[str]
+    kind: NotRequired[str]
+    choices: NotRequired[list[str]]
+    evidence: NotRequired[str]
+    file: NotRequired[str]
+    location: NotRequired[str]
+    state: NotRequired[str]
+    can_publish: NotRequired[bool]
+    detail: NotRequired[str]
+
+
+class DraftReview(RootModel[DraftReviewData]):
+    pass
+
+
+class QuestionHistory(TypedDict):
+    history: list[dict[str, object]]
+
+
+class Diagnosis(TypedDict):
+    topic: str
+    chosen: str
+    expected: str
+    hypothesis: str
+    confirmed: str | None
+    consecutive_errors: int
+    source_id: str
+    quote: str
+    file: str
+    location: str
+    follow_up: str
+
 
 class Question(BaseModel):
     source_id:str
@@ -29,6 +146,16 @@ def literal(x,mode="strict"):
     return text.casefold() if mode=="ignore_case" else text
 
 
+def choice_answer(text,kind,n):
+    """拟定答案、独立复核与作答使用同一套选项规则，填空题仍严格匹配。"""
+    letters=unicodedata.normalize("NFKC",text).upper()
+    letters=re.sub(r"[\s、,]","",letters)
+    if (not letters or not set(letters)<=set("ABCD"[:n]) or
+        len(letters)!=len(set(letters)) or (kind!="多选" and len(letters)!=1)):
+        raise ValueError("请提交有效且不重复的选项字母，单选或判断只填一个字母")
+    return "".join(sorted(letters))
+
+
 def verify_key(q):
     if q.kind=="填空":
         m=re.search(r"_{2,}",q.stem)
@@ -45,7 +172,7 @@ def verify_key(q):
         return
     # 仅对明确的答案陈述做强校验，避免误把排除项当结论。
     labels=re.findall(r"(?:故选|应选|正确选项(?:是|为)?|正确答案(?:是|为)?|答案为|所以选择)\s*[：:]?\s*([A-D](?:[、,， ]?[A-D])*)(?![a-zA-Z])",
-                      q.explanation,re.I)
+                      unicodedata.normalize("NFKC",q.explanation),re.I)
     for item in labels:
         if "".join(sorted(re.findall("[A-D]",item.upper())))!=q.correct:
             raise ValueError("答案与解析中的选项结论冲突，请独立复核")
@@ -81,11 +208,9 @@ def validate(db,q,course=None):
     if len(q.choices)!=n or len(set(map(literal,q.choices)))!=n or not all(q.choices):
         raise ValueError("单选、多选用四个不同选项，判断用两个，其他题型留空")
     if n:
-        q.correct=q.correct.upper()
-        if (not set(q.correct)<=set("ABCD"[:n]) or len(q.correct)!=len(set(q.correct)) or
-            (q.kind=="多选" and len(q.correct)<2) or (q.kind!="多选" and len(q.correct)!=1)):
-            raise ValueError("单选或判断用一个字母，多选用不重复的字母组合")
-        q.correct="".join(sorted(q.correct))
+        q.correct=choice_answer(q.correct,q.kind,n)
+        if q.kind=="多选" and len(q.correct)<2:
+            raise ValueError("多选题的标准答案应至少包含两个不同选项")
     verify_key(q)
     return r
 
@@ -113,9 +238,9 @@ QUERY="""SELECT q.*,i.kind,i.points,i.exam_id,s.course,s.file,s.location,s.activ
          LEFT JOIN matching m ON m.question_id=q.question_id """
 
 
-@mcp.tool()
+@mcp.tool(annotations=core.UPDATE)
 def create_question(source_id:str,topic:str,stem:str,choices:list[str],correct:str,
-                    explanation:str,quote:str,review_id:str="",draft_id:str="") -> dict:
+                    explanation:str,quote:str,review_id:str="",draft_id:str="") -> QuestionCard:
     """创建单道四选一自测。quote 为连续原文，复习时带上已到期的 review_id。"""
     q=Question(source_id=source_id,topic=topic,stem=stem,choices=choices,correct=correct,
                explanation=explanation,quote=quote)
@@ -140,23 +265,28 @@ def create_question(source_id:str,topic:str,stem:str,choices:list[str],correct:s
         return card(db.execute(QUERY+"WHERE q.question_id=?",(qid,)).fetchone())
 
 
-@mcp.tool()
-def pending_questions(course:str,exam_id:str="",mode:Literal["all","new","review"]="all") -> dict:
-    """恢复未答题，不含答案。mode=review 只恢复已有变式，exam_id 可限定试卷。"""
+@mcp.tool(annotations=core.READ)
+def pending_questions(course:str,exam_id:str="",mode:Literal["all","new","review"]="all",
+                      doc_ids:list[str]|None=None) -> Pending:
+    """恢复未答题，不含答案。mode=new 取原题，review 取变式，可同时限定原卷和课件。"""
     with store() as db:
-        rows=db.execute(QUERY+"""WHERE s.active=1 AND s.course=? AND q.answer IS NULL
-             AND (?='' OR i.exam_id=?) ORDER BY q.rowid""",(course,exam_id,exam_id))
-        return {"pending":[card(q) for q in rows if mode=="all" or (mode=="review")==(q["root_id"]!=q["question_id"])]}
+        where,args=core.activity_scope(db,course,doc_ids)
+        rows=db.execute(QUERY+"""LEFT JOIN items original ON original.question_id=q.root_id
+             LEFT JOIN parts p ON p.source_id=q.source_id"""+where+""" AND q.answer IS NULL
+             AND (?='' OR coalesce(i.exam_id,original.exam_id)=?)
+             AND (?='all' OR (q.root_id<>q.question_id)=(?='review')) ORDER BY q.rowid""",
+             (*args,exam_id,exam_id,mode,mode))
+        return {"pending":[card(q) for q in rows]}
 
 
-@mcp.tool()
-def submit_answer(question_id:str,answer:str) -> dict:
+@mcp.tool(annotations=core.UPDATE)
+def submit_answer(question_id:str,answer:str) -> GradeResult:
     """学生明确作答后判客观题并记错题。简答/综合只给参考要点，需用 record_reflection 记录自评。"""
     return grade(question_id,answer,None)
 
 
-@mcp.tool()
-def record_reflection(question_id:str,answer:str,passed:bool) -> dict:
+@mcp.tool(annotations=core.UPDATE)
+def record_reflection(question_id:str,answer:str,passed:bool) -> GradeResult:
     """仅用于简答/综合题，学生核对参考答案并明确自评后写入，不冒充自动判分。"""
     return grade(question_id,answer,passed)
 
@@ -181,10 +311,7 @@ def grade(qid,answer,passed):
         elif q["kind"]=="填空":
             ok=literal(answer,q["match_mode"])==literal(q["correct"],q["match_mode"])
         else:
-            answer="".join(sorted(answer.upper().replace(" ","").replace(",","").replace("，","")))
-            if not set(answer)<=set("ABCD"[:len(json.loads(q["choices"]))]) or not answer or \
-               len(set(answer))!=len(answer) or (q["kind"]!="多选" and len(answer)!=1):
-                raise ValueError("请提交题目中有效的选项字母")
+            answer=choice_answer(answer,q["kind"],len(json.loads(q["choices"])))
             ok=answer==q["correct"]
         if q["answer"] and q["answer"]!=answer:
             raise ValueError("该题已记录，不能覆盖历史")
@@ -211,19 +338,26 @@ def success(q):
     return q["answer"]==q["correct"]
 
 
-@mcp.tool()
-def review_queue(course:str,include_future:bool=False) -> dict:
-    """到期错题、原题和复习日期，不泄露答案。"""
+@mcp.tool(annotations=core.READ)
+def review_queue(course:str,include_future:bool=False,exam_id:str="",
+                 doc_ids:list[str]|None=None) -> ReviewQueue:
+    """查询到期原题及待答变式编号。可按原卷和课件过滤。include_future 包含未到期项。"""
+    today=core.today().isoformat()
     with store() as db:
-        rows=db.execute("""SELECT r.root_id AS review_id,r.due,r.streak,q.topic,q.source_id,q.stem
+        where,args=core.activity_scope(db,course,doc_ids)
+        rows=db.execute("""SELECT r.root_id AS review_id,r.due,r.streak,q.topic,q.source_id,q.stem,
+                 p.doc_id,i.exam_id,v.question_id AS pending_question_id
           FROM reviews r JOIN questions q ON q.question_id=r.root_id JOIN sources s USING(source_id)
-          WHERE s.course=? AND s.active=1 AND r.due IS NOT NULL AND (r.due<=? OR ?)
-          ORDER BY r.due,r.rowid""",(course,core.today().isoformat(),int(include_future)))
-        return {"today":core.today().isoformat(),"items":[dict(r) for r in rows]}
+          LEFT JOIN parts p ON p.source_id=s.source_id
+          LEFT JOIN items i ON i.question_id=q.question_id
+          LEFT JOIN questions v ON v.root_id=r.root_id AND v.question_id<>r.root_id AND v.answer IS NULL
+          """+where+""" AND r.due IS NOT NULL AND (r.due<=? OR ?) AND (?='' OR i.exam_id=?)
+          ORDER BY r.due,r.rowid""",(*args,today,int(include_future),exam_id,exam_id))
+        return {"today":today,"items":[dict(r) for r in rows]}
 
 
-@mcp.tool()
-def study_report(course:str,exam_id:str="") -> dict:
+@mcp.tool(annotations=core.READ)
+def study_report(course:str,exam_id:str="") -> StudyReport:
     """首答与复习分开统计，标识旧来源和主观题自评。可限定试卷。"""
     with store() as db:
         stats={}
@@ -257,8 +391,8 @@ def study_report(course:str,exam_id:str="") -> dict:
                     earned=earned,possible=total,reviews={r[0]:r[1] for r in states})
 
 
-@mcp.tool()
-def export_wrong_book(course:str,only_open:bool=True) -> dict:
+@mcp.tool(annotations=core.APPEND)
+def export_wrong_book(course:str,only_open:bool=True) -> WrongBook:
     """导出错题集，附错误选择、参考答案、解释和原文。默认只看仍需复习的原始错题。"""
     with store() as db:
         rows=db.execute(QUERY+"""JOIN reviews v ON q.question_id=v.root_id WHERE s.course=?
@@ -271,8 +405,8 @@ def export_wrong_book(course:str,only_open:bool=True) -> dict:
     return {"count":len(rows),"path":html.save(course,"错题集",f"{len(rows)} 道原始错题","".join(content)) if rows else None}
 
 
-@mcp.tool()
-def validate_question(question:Question) -> dict:
+@mcp.tool(annotations=core.READ)
+def validate_question(question:Question) -> Validation:
     """只校验原句、结构、显式答案矛盾并检查已有题干。通过不保证语义正确。"""
     with store() as db:
         src=validate(db,question)
@@ -282,8 +416,8 @@ def validate_question(question:Question) -> dict:
             "needs_second_solution":True}
 
 
-@mcp.tool()
-def save_question_draft(course:str,question:Question) -> dict:
+@mcp.tool(annotations=core.APPEND)
+def save_question_draft(course:str,question:Question) -> QuestionDraft:
     """保存一题草稿，返回不含拟定答案的复核题面。草稿未发布，不写入成绩。"""
     with store(True) as db:
         source=validate(db,question,course)
@@ -299,8 +433,8 @@ def get_draft(db,did):
     return row,Question.model_validate_json(row["question"])
 
 
-@mcp.tool()
-def review_question_draft(draft_id:str,independent_answer:str="",reason:str="") -> dict:
+@mcp.tool(annotations=core.UPDATE)
+def review_question_draft(draft_id:str,independent_answer:str="",reason:str="") -> DraftReview:
     """只传编号可在另一会话读取无答案的复核题面。提交复解只允许一次，分歧须另建草稿。"""
     with store(True) as db:
         row,q=get_draft(db,draft_id)
@@ -314,7 +448,7 @@ def review_question_draft(draft_id:str,independent_answer:str="",reason:str="") 
             raise ValueError("需提交独立答案与复核理由")
         guess=independent_answer.strip()
         if q.choices:
-            guess="".join(sorted(re.sub(r"[\s、,，]","",guess.upper())))
+            guess=choice_answer(guess,q.kind,len(q.choices))
         ok=literal(guess,q.match_mode)==literal(q.correct,q.match_mode)
         state="已核对" if ok else "需修订"
         db.execute("UPDATE drafts SET state=?,feedback=? WHERE id=?",
@@ -335,8 +469,8 @@ def reviewed(db,draft_ids,course):
     return result
 
 
-@mcp.tool()
-def begin_question(question_id:str) -> dict:
+@mcp.tool(annotations=core.UPDATE)
+def begin_question(question_id:str) -> QuestionCard:
     """实际展示某一题时开始计时。重复调用保留开始时间，耗时包含中途暂停。"""
     with store(True) as db:
         q=db.execute(QUERY+" WHERE q.question_id=?",(question_id,)).fetchone()
@@ -347,8 +481,8 @@ def begin_question(question_id:str) -> dict:
         return card(q)
 
 
-@mcp.tool()
-def get_question_history(course:str,topic:str="",limit:int=30,include_archived:bool=False) -> dict:
+@mcp.tool(annotations=core.READ)
+def get_question_history(course:str,topic:str="",limit:int=30,include_archived:bool=False) -> QuestionHistory:
     """返回已答题的作答、计时和来源。未答题不泄露答案，区分首答和复习。"""
     if not 1<=limit<=200: raise ValueError("limit 需在 1–200")
     with store() as db:
@@ -359,8 +493,8 @@ def get_question_history(course:str,topic:str="",limit:int=30,include_archived:b
                 "diagnosis":json.loads(q["diagnosis"]) if q["diagnosis"] else None} for q in rows]}
 
 
-@mcp.tool()
-def diagnose_error(question_id:str,confirmed_cause:str="") -> dict:
+@mcp.tool(annotations=core.UPDATE)
+def diagnose_error(question_id:str,confirmed_cause:str="") -> Diagnosis:
     """分析已答错题和复习链，给出待验证的错因提示。仅学生明确说明时填 confirmed_cause。"""
     with store(bool(confirmed_cause)) as db:
         q=db.execute(QUERY+" WHERE q.question_id=?",(question_id,)).fetchone()

@@ -1,0 +1,3 @@
+interface:
+  display_name: "课件问答"
+  short_description: "只用指定课件回答问题，引用原文和页码，核实不同讲义的说法"

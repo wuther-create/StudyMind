@@ -1,0 +1,3 @@
+interface:
+  display_name: "复习笔记"
+  short_description: "按章节梳理指定课件的定义、例题与易混点，保留出处和自测问题"

@@ -1,0 +1,3 @@
+interface:
+  display_name: "考前冲刺"
+  short_description: "按剩余时间安排一次考前冲刺，取舍课件重点并预留自测与订正时间"

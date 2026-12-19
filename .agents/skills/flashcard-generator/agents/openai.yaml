@@ -1,0 +1,3 @@
+interface:
+  display_name: "记忆卡片"
+  short_description: "依据课件制作翻面卡片，按文档抽查到期卡，按本人反馈更新间隔"
